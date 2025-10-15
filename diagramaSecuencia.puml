@@ -1,0 +1,471 @@
+@startuml diagramaSecuencia
+title Diagrama de Secuencia - Sistema fORESTACION\nFlujo Principal de Operaciones
+
+' Actores y Participantes
+actor Usuario
+participant "Main" as Main
+participant ":TierraService" as TierraServ
+participant ":PlantacionService" as PlantServ
+participant ":CultivoServiceRegistry" as Registry
+participant ":PinoService" as PinoServ
+participant ":Tierra" as Tierra
+participant ":Plantacion" as Plantacion
+participant ":RegistroForestal" as Registro
+participant ":TrabajadorService" as TrabServ
+participant ":Trabajador" as Trabajador
+participant ":FincasService" as FincasServ
+participant ":RegistroForestalService" as RegServ
+participant ":ExecutorService" as Executor
+participant ":TemperaturaReaderTask" as TempTask
+participant ":HumedadReaderTask" as HumTask
+participant ":ControlRiegoTask" as ControlTask
+
+autonumber
+
+' ===== FASE 1: INICIALIZACIÓN DE SERVICIOS =====
+group #LightBlue Inicialización de Servicios (Dependency Injection)
+    Usuario -> Main: ejecutar programa
+    activate Main
+
+    Main -> PinoServ: new PinoService()
+    activate PinoServ
+    return pinoService
+
+    Main -> Registry: new CultivoServiceRegistry(pinoService, olivoService, lechugaService, zanahoriaService)
+    activate Registry
+    note right of Registry
+        Registry Pattern:
+        Registra handlers en Maps
+        para eliminar instanceof
+    end note
+    return cultivoServiceRegistry
+
+    Main -> PlantServ: new PlantacionService(cultivoServiceRegistry)
+    activate PlantServ
+    return plantacionService
+
+    Main -> TrabServ: new TrabajadorService()
+    activate TrabServ
+    return trabajadorService
+
+    Main -> FincasServ: new FincasService(plantacionService, cultivoServiceRegistry)
+    activate FincasServ
+    return fincasService
+
+    Main -> RegServ: new RegistroForestalService(cultivoServiceRegistry)
+    activate RegServ
+    return registroService
+end
+
+' ===== FASE 2: CREAR TIERRA Y PLANTACIÓN =====
+group #LightGreen Crear Tierra y Plantación
+    Main -> TierraServ: crearTierraConPlantacion(1L, 10000.0, "Agrelo", "Finca del Madero")
+    activate TierraServ
+
+    TierraServ -> Tierra: new Tierra(1L, 10000.0, "Agrelo")
+    activate Tierra
+    return tierra
+
+    TierraServ -> Plantacion: new Plantacion(1L, "Finca del Madero", 10000, tierra)
+    activate Plantacion
+    return plantacion
+
+    TierraServ -> Tierra: setFinca(plantacion)
+    activate Tierra
+    return
+
+    return tierra
+
+    Main -> Tierra: getFinca()
+    activate Tierra
+    return plantacion
+end
+
+' ===== FASE 3: CREAR REGISTRO FORESTAL =====
+group #LightYellow Crear Registro Forestal
+    Main -> Registro: new RegistroForestal(1L, tierra, plantacion, "Juan Perez", 50309233.55)
+    activate Registro
+    return registro
+end
+
+' ===== FASE 4: PLANTAR CULTIVOS =====
+group #LightCyan Plantar Cultivos con Validación
+    Main -> PlantServ: plantar(plantacion, "Pino", 5)
+    activate PlantServ
+
+    loop 5 veces
+        PlantServ -> PlantServ: crearCultivo("Pino")
+        note right
+            Factory Method:
+            switch expression
+            para crear cultivos
+        end note
+
+        PlantServ -> PlantServ: validar superficie disponible
+
+        alt superficie suficiente
+            PlantServ -> Plantacion: getCultivosInterno().add(pino)
+            activate Plantacion
+            return
+            PlantServ --> Main: cultivo plantado
+        else superficie insuficiente
+            PlantServ --> Main: throw SuperficieInsuficienteException
+            note right
+                Excepción con detalles:
+                - tipoCultivo
+                - superficieRequerida
+                - superficieDisponible
+            end note
+        end
+    end
+
+    return true
+
+    Main -> PlantServ: plantar(plantacion, "Olivo", 5)
+    activate PlantServ
+    return true
+
+    Main -> PlantServ: plantar(plantacion, "Lechuga", 5)
+    activate PlantServ
+    return true
+
+    Main -> PlantServ: plantar(plantacion, "Zanahoria", 5)
+    activate PlantServ
+    return true
+end
+
+' ===== FASE 5: SISTEMA DE RIEGO AUTOMATIZADO =====
+group #Lavender Sistema de Riego Concurrente (3 Threads)
+    Main -> TempTask: new TemperaturaReaderTask()
+    activate TempTask
+    return tareaTemp
+
+    Main -> HumTask: new HumedadReaderTask()
+    activate HumTask
+    return tareaHum
+
+    Main -> ControlTask: new ControlRiegoTask(tareaTemp, tareaHum, plantacion, plantacionService)
+    activate ControlTask
+    note right of ControlTask
+        Dependency Injection:
+        Inyecta PlantacionService
+        para operaciones de riego
+    end note
+    return tareaControl
+
+    Main -> Executor: newFixedThreadPool(3)
+    activate Executor
+    return executor
+
+    Main -> Executor: submit(tareaTemp)
+    activate Executor
+    Executor -> TempTask: run()
+    activate TempTask
+    note right of TempTask
+        Thread 1:
+        Lee temperatura
+        cada 2 segundos
+    end note
+    return
+    return
+
+    Main -> Executor: submit(tareaHum)
+    activate Executor
+    Executor -> HumTask: run()
+    activate HumTask
+    note right of HumTask
+        Thread 2:
+        Lee humedad
+        cada 3 segundos
+    end note
+    return
+    return
+
+    Main -> Executor: submit(tareaControl)
+    activate Executor
+    Executor -> ControlTask: run()
+    activate ControlTask
+
+    loop mientras ejecutando
+        ControlTask -> TempTask: getUltimaTemperatura()
+        activate TempTask
+        return temperatura
+
+        ControlTask -> HumTask: getUltimaHumedad()
+        activate HumTask
+        return humedad
+
+        alt condiciones óptimas (8°C <= temp <= 15°C && hum < 50%)
+            ControlTask -> PlantServ: regar(plantacion)
+            activate PlantServ
+
+            loop por cada cultivo
+                PlantServ -> Registry: absorberAgua(cultivo)
+                activate Registry
+
+                Registry -> PinoServ: absorverAgua(pino)
+                activate PinoServ
+                PinoServ -> Plantacion: cultivo.setAgua(...)
+                activate Plantacion
+                return
+                return aguaAbsorvida
+
+                return aguaAbsorvida
+
+                PlantServ -> Plantacion: setAgua_disponible(aguaActual - aguaAbsorvida)
+                activate Plantacion
+                return
+            end
+
+            alt agua disponible < 10L
+                PlantServ --> ControlTask: throw AguaAgotadaException
+                note right
+                    Excepción con detalles:
+                    - aguaDisponible
+                    - aguaMinima (10L)
+                end note
+                ControlTask -> ControlTask: detener sistema de riego
+            else agua suficiente
+                return true
+            end
+        end
+
+        ControlTask -> ControlTask: sleep(2500ms)
+    end
+
+    return
+    return
+end
+
+' ===== FASE 6: GESTIÓN DE TRABAJADORES =====
+group #LightPink Gestión de Trabajadores
+    Main -> Trabajador: new Trabajador(43888734L, "Juan Perez", tareas)
+    activate Trabajador
+    note right of Trabajador
+        AptoMedico se crea
+        automáticamente como
+        clase independiente:
+        apto=true, fecha=hoy
+    end note
+    return trabajador
+
+    Main -> Plantacion: setTrabajadores(trabajadores)
+    activate Plantacion
+    return
+
+    Main -> TrabServ: asignarAptoMedico(trabajador, true, LocalDate.now(), "Estado: excelente")
+    activate TrabServ
+    TrabServ -> Trabajador: asignarAptoMedico(true, fecha, observaciones)
+    activate Trabajador
+    Trabajador -> Trabajador: new AptoMedico(true, fecha, obs)
+    note right
+        AptoMedico como
+        clase independiente
+    end note
+    return
+    return
+
+    Main -> TrabServ: trabajar(trabajador, LocalDate.now(), pala)
+    activate TrabServ
+
+    TrabServ -> Trabajador: getAptoMedico()
+    activate Trabajador
+    return aptoMedico
+
+    TrabServ -> Trabajador: aptoMedico.estaApto()
+    activate Trabajador
+    return true
+
+    alt trabajador apto
+        TrabServ -> Trabajador: getTareas()
+        activate Trabajador
+        return tareas (inmutable)
+
+        TrabServ -> TrabServ: crear copia mutable
+        TrabServ -> TrabServ: ordenar por ID descendente (Comparator anónimo)
+
+        loop por cada tarea con fecha = hoy
+            TrabServ -> Trabajador: tarea.setEstado(true)
+            activate Trabajador
+            return
+            note right
+                Imprime:
+                "El trabajador [nombre]
+                realizó la tarea [id]..."
+            end note
+        end
+
+        return true
+    else trabajador no apto
+        return false
+        note right
+            Imprime:
+            "Trabajador no puede
+            trabajar - apto inválido"
+        end note
+    end
+end
+
+' ===== FASE 7: OPERACIONES DE FINCAS =====
+group #LightSalmon Operaciones de Fincas (Fumigación y Cosecha)
+    Main -> FincasServ: addFinca(registro)
+    activate FincasServ
+    FincasServ -> FincasServ: fincas.add(registro)
+    return
+
+    Main -> FincasServ: fumigar(1L, "insecticida orgánico")
+    activate FincasServ
+
+    loop por cada cultivo en plantacion
+        FincasServ -> Registry: mostrarDatos(cultivo)
+        activate Registry
+        Registry -> PinoServ: mostrarDatos(pino)
+        activate PinoServ
+        note right
+            Registry Pattern:
+            Despacha a servicio
+            específico del cultivo
+        end note
+        return
+        return
+    end
+
+    return
+
+    Main -> FincasServ: cosecharYempaquetar(Lechuga.class)
+    activate FincasServ
+    note right of FincasServ
+        Generics con bounded type:
+        <T extends Cultivo>
+        retorna Box<T>
+    end note
+
+    FincasServ -> FincasServ: new Box<Lechuga>()
+
+    loop por cada cultivo en plantacion
+        alt cultivo es Lechuga
+            FincasServ -> FincasServ: box.addItem(lechuga)
+        end
+    end
+
+    FincasServ -> PlantServ: consumir(plantacion, Lechuga.class)
+    activate PlantServ
+    PlantServ -> Plantacion: getCultivosInterno().remove(lechuga)
+    activate Plantacion
+    return
+    return true
+
+    return Box<Lechuga>
+
+    Main -> FincasServ: mostrarContenidoCaja()
+    activate FincasServ
+    return
+end
+
+' ===== FASE 8: PERSISTENCIA =====
+group #LightGoldenRodYellow Persistencia en Disco
+    Main -> RegServ: persistir(registro)
+    activate RegServ
+
+    RegServ -> RegServ: crear directorio data/ si no existe
+
+    RegServ -> RegServ: new ObjectOutputStream("data/Juan Perez.dat")
+
+    alt persistencia exitosa
+        RegServ -> RegServ: writeObject(registro)
+        note right
+            Serialización de:
+            - RegistroForestal
+            - Tierra
+            - Plantacion
+            - Cultivos
+            - Trabajadores
+            - AptoMedico
+        end note
+        RegServ -> RegServ: close stream
+        return
+    else error de I/O
+        RegServ --> Main: throw PersistenciaException
+        note right
+            Excepción con:
+            - tipoOperacion (ESCRITURA)
+            - nombreArchivo
+            - causa raíz
+        end note
+    end
+
+    Main -> RegServ: leerRegistro("Juan Perez")
+    activate RegServ
+
+    RegServ -> RegServ: new ObjectInputStream("data/Juan Perez.dat")
+
+    alt lectura exitosa
+        RegServ -> RegServ: readObject()
+        RegServ -> RegServ: close stream
+        return registro
+    else archivo no encontrado
+        RegServ --> Main: throw PersistenciaException(ERROR 05)
+    else error de deserialización
+        RegServ --> Main: throw PersistenciaException(ERROR 07)
+    end
+
+    Main -> RegServ: mostrarDatos(registro)
+    activate RegServ
+
+    loop por cada cultivo
+        RegServ -> Registry: mostrarDatos(cultivo)
+        activate Registry
+        return
+    end
+
+    return
+end
+
+' ===== FASE 9: DETENCIÓN DEL SISTEMA =====
+group #LightSteelBlue Detención del Sistema de Riego
+    Main -> Main: Thread.sleep(20000)
+
+    Main -> TempTask: detener()
+    activate TempTask
+    TempTask -> TempTask: ejecutando = false
+    return
+
+    Main -> HumTask: detener()
+    activate HumTask
+    HumTask -> HumTask: ejecutando = false
+    return
+
+    Main -> ControlTask: detener()
+    activate ControlTask
+    ControlTask -> ControlTask: ejecutando = false
+    return
+
+    Main -> Executor: shutdownNow()
+    activate Executor
+    note right
+        Try-Finally:
+        Garantiza limpieza
+        de recursos
+    end note
+    Executor -> TempTask: interrupt()
+    Executor -> HumTask: interrupt()
+    Executor -> ControlTask: interrupt()
+    return
+end
+
+Main --> Usuario: Programa completado exitosamente
+
+deactivate Main
+
+note over Main
+    <b>Manejo de Excepciones (multi-catch):</b>
+    - SuperficieInsuficienteException
+    - PersistenciaException
+    - InterruptedException
+    - IllegalArgumentException
+    - Exception (genérica)
+
+    Orden: específico → general
+end note
+
+@enduml

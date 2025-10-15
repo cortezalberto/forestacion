@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(javac -d out/production/fORESTACION -sourcepath src src/Main.java)",
+      "Bash(tree:*)",
+      "Bash(dir /s /b \"C:\\2025Desarrollo\\Los cortez\\fORESTACION\\src\")",
+      "Bash(timeout 25s java:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

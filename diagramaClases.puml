@@ -1,0 +1,437 @@
+@startuml diagramaClases
+title Diagrama de Clases - Sistema fORESTACION
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+' ===== PAQUETE ENTIDADES - CULTIVOS =====
+package "entidades.cultivos" {
+    interface Cultivo <<interface>> {
+        +{static} EDAD_MAXIMA: Integer = 20
+        +getSuperficie(): double
+        +getAgua(): Integer
+        +setAgua(agua: Integer): void
+    }
+
+    abstract class Arbol {
+        -id: Long
+        -agua: Integer
+        -altura: Double
+        -superficie: Double
+        -{static} cant_arboles: AtomicLong
+        +Arbol(agua: int, alt: double, sup: double)
+        +getId(): Long
+        +getAltura(): Double
+        +setAltura(altura: Double): void
+        +{static} getCantArboles(): Long
+    }
+
+    abstract class Hortaliza {
+        -agua: Integer
+        -superficie: Double
+        #requiereInvernadero: Boolean
+        +Hortaliza(agua: int, sup: double, invernadero: boolean)
+        +getRequiereInvernadero(): Boolean
+    }
+
+    class Pino {
+        -variedad: String
+        +Pino(variedad: String)
+        +getVariedad(): String
+    }
+
+    class Olivo {
+        -fruto: TipoAceituna
+        +Olivo(tipo: TipoAceituna)
+        +getFruto(): TipoAceituna
+    }
+
+    class Lechuga {
+        -variedad: String
+        +Lechuga(variedad: String)
+        +getVariedad(): String
+    }
+
+    class Zanahoria {
+        -isBabyCarrot: boolean
+        +Zanahoria(isBaby: boolean)
+        +isBabyCarrot(): boolean
+        +setBabyCarrot(babyCarrot: boolean): void
+    }
+
+    enum TipoAceituna {
+        NEGRA
+        VERDE
+        MIXTA
+    }
+}
+
+' ===== PAQUETE ENTIDADES - TERRENOS =====
+package "entidades.terrenos" {
+    class Tierra {
+        -id: Long
+        -superficie: Double
+        -domicilio: String
+        -finca: Plantacion
+        +Tierra(id: Long, superficie: Double, domicilio: String)
+        +getId(): Long
+        +getSuperficie(): Double
+        +getDomicilio(): String
+        +getFinca(): Plantacion
+        +setFinca(finca: Plantacion): void
+    }
+
+    class Plantacion {
+        -id: Long
+        -nombre: String
+        -agua_disponible: Integer
+        -situada_en: Tierra
+        -cultivos: List<Cultivo>
+        -trabajadores: List<Trabajador>
+        +Plantacion(id: Long, nombre: String, agua: int, tierra: Tierra)
+        +getCultivos(): List<Cultivo>
+        +getCultivosInterno(): List<Cultivo>
+        +getTrabajadores(): List<Trabajador>
+        +getTrabajadoresInterno(): List<Trabajador>
+        +setTrabajadores(trabajadores: List<Trabajador>): void
+    }
+
+    class RegistroForestal {
+        -id_padron: Long
+        -tierra: Tierra
+        -plantacion: Plantacion
+        -propietario: String
+        -avaluo: Double
+        +RegistroForestal(id: Long, tierra: Tierra, plantacion: Plantacion, propietario: String, avaluo: Double)
+        +getPlantacion(): Plantacion
+        +getTierra(): Tierra
+        +getPropietario(): String
+        +getAvaluo(): Double
+    }
+}
+
+' ===== PAQUETE ENTIDADES - PERSONAL =====
+package "entidades.personal" {
+    class Trabajador {
+        +{final} dni: Long
+        -nombre: String
+        -aptoMedico: AptoMedico
+        -tareas: List<Tarea>
+        +Trabajador(dni: Long, nombre: String, tareas: List<Tarea>)
+        +getNombre(): String
+        +getAptoMedico(): AptoMedico
+        +setAptoMedico(aptoMedico: AptoMedico): void
+        +getTareas(): List<Tarea>
+        +asignarAptoMedico(apto: boolean, fecha: LocalDate, obs: String): void
+    }
+
+    class AptoMedico {
+        -apto: boolean
+        -fechaEmision: LocalDate
+        -observaciones: String
+        +AptoMedico(apto: boolean, fecha: LocalDate, obs: String)
+        +estaApto(): boolean
+        +setApto(apto: boolean): void
+        +getFechaEmision(): LocalDate
+        +getObservaciones(): String
+        +getResumen(): String
+    }
+
+    class Tarea {
+        -id: Long
+        -fecha: LocalDate
+        -descripcion: String
+        -estado: boolean
+        +Tarea(id: long, fecha: LocalDate, descripcion: String)
+        +getId(): Long
+        +getFecha(): LocalDate
+        +getDescripcion(): String
+        +isEstado(): boolean
+        +setEstado(estado: boolean): void
+    }
+
+    class Herramienta {
+        -id: Long
+        -nombre: String
+        -operativa: boolean
+        +Herramienta(id: Long, nombre: String, operativa: boolean)
+        +getId(): Long
+        +getNombre(): String
+        +isOperativa(): boolean
+    }
+}
+
+' ===== PAQUETE EXCEPCIONES =====
+package "excepciones" {
+    class ForestacionException {
+        -errorCode: String
+        -userMessage: String
+        +ForestacionException(errorCode: String, message: String)
+        +getErrorCode(): String
+        +getUserMessage(): String
+        +getFullMessage(): String
+    }
+
+    class SuperficieInsuficienteException {
+        -tipoCultivo: String
+        -superficieRequerida: double
+        -superficieDisponible: double
+        +SuperficieInsuficienteException(tipo: String, req: double, disp: double)
+        +getTipoCultivo(): String
+        +getSuperficieRequerida(): double
+        +getSuperficieDisponible(): double
+    }
+
+    class AguaAgotadaException {
+        -aguaDisponible: int
+        -aguaMinima: int
+        +AguaAgotadaException(disponible: int, minima: int)
+        +getAguaDisponible(): int
+        +getAguaMinima(): int
+    }
+
+    class PersistenciaException {
+        -tipoOperacion: TipoOperacion
+        -nombreArchivo: String
+        +{static} fromIOException(...): PersistenciaException
+        +{static} fromClassNotFoundException(...): PersistenciaException
+        +getTipoOperacion(): TipoOperacion
+    }
+}
+
+' ===== PAQUETE SERVICIOS - CULTIVOS =====
+package "servicios.cultivos" {
+    abstract class CultivoService {
+        +mostrarDatos(cultivo: Cultivo): void
+    }
+
+    abstract class ArbolService {
+        +crecer(arbol: Arbol, incremento: double): void
+    }
+
+    class PinoService {
+        +absorverAgua(pino: Pino): int
+        +consumirAgua(pino: Pino): int
+        +secretarResina(pino: Pino): void
+        +florecer(pino: Pino): boolean
+        +mostrarDatos(pino: Pino): void
+    }
+
+    class OlivoService {
+        +absorverAgua(olivo: Olivo): int
+        +mostrarDatos(olivo: Olivo): void
+    }
+
+    class LechugaService {
+        +absorverAgua(lechuga: Lechuga): int
+        +mostrarDatos(lechuga: Lechuga): void
+    }
+
+    class ZanahoriaService {
+        +absorverAgua(zanahoria: Zanahoria): int
+        +mostrarDatos(zanahoria: Zanahoria): void
+    }
+
+    class CultivoServiceRegistry {
+        -absorberAguaHandlers: Map<Class, Function>
+        -mostrarDatosHandlers: Map<Class, Consumer>
+        -pinoService: PinoService
+        -olivoService: OlivoService
+        -lechugaService: LechugaService
+        -zanahoriaService: ZanahoriaService
+        +CultivoServiceRegistry(...)
+        +absorberAgua(cultivo: Cultivo): int
+        +mostrarDatos(cultivo: Cultivo): void
+    }
+}
+
+' ===== PAQUETE SERVICIOS - TERRENOS =====
+package "servicios.terrenos" {
+    class TierraService {
+        +crearTierra(id: Long, superficie: Double, domicilio: String): Tierra
+        +crearTierraConPlantacion(...): Tierra
+    }
+
+    class PlantacionService {
+        -cultivoServiceRegistry: CultivoServiceRegistry
+        +PlantacionService(registry: CultivoServiceRegistry)
+        +plantar(plantacion: Plantacion, especie: String, cantidad: int): boolean
+        +regar(plantacion: Plantacion): boolean
+        +consumir<T>(plantacion: Plantacion, tipo: Class<T>): boolean
+        -crearCultivo(especie: String): Cultivo
+        -absorverAguaCultivo(cultivo: Cultivo): int
+    }
+
+    class RegistroForestalService {
+        -cultivoServiceRegistry: CultivoServiceRegistry
+        +RegistroForestalService(registry: CultivoServiceRegistry)
+        +persistir(registro: RegistroForestal): void
+        +{static} leerRegistro(propietario: String): RegistroForestal
+        +mostrarDatos(registro: RegistroForestal): void
+    }
+}
+
+' ===== PAQUETE SERVICIOS - PERSONAL =====
+package "servicios.personal" {
+    class TrabajadorService {
+        +trabajar(trabajador: Trabajador, fecha: LocalDate, herramienta: Herramienta): boolean
+        +asignarAptoMedico(trabajador: Trabajador, apto: boolean, fecha: LocalDate, obs: String): void
+    }
+}
+
+' ===== PAQUETE SERVICIOS - NEGOCIO =====
+package "servicios.negocio" {
+    class FincasService {
+        -fincas: List<RegistroForestal>
+        -plantacionService: PlantacionService
+        -cultivoServiceRegistry: CultivoServiceRegistry
+        +FincasService(plantacionService: PlantacionService, registry: CultivoServiceRegistry)
+        +addFinca(finca: RegistroForestal): void
+        +removerFinca(finca: RegistroForestal): void
+        +fumigar(id_finca: Long, insecticida: String): void
+        +regar(): void
+        +cosecharYempaquetar<T>(tipo: Class<T>): Box<T>
+        -mostrarDatosCultivo(cultivo: Cultivo): void
+    }
+
+    class "Box<T extends Cultivo>" as Box {
+        -items: List<T>
+        +addItem(item: T): void
+        +getItems(): List<T>
+        +mostrarContenidoCaja(): void
+    }
+}
+
+' ===== PAQUETE RIEGO =====
+package "riego" {
+    class TemperaturaReaderTask {
+        -{volatile} ultimaTemperatura: double
+        -{volatile} ejecutando: boolean
+        +run(): void
+        +getUltimaTemperatura(): double
+        +detener(): void
+        -leerSensor(): double
+    }
+
+    class HumedadReaderTask {
+        -{volatile} ultimaHumedad: double
+        -{volatile} ejecutando: boolean
+        +run(): void
+        +getUltimaHumedad(): double
+        +detener(): void
+        -leerSensor(): double
+    }
+
+    class ControlRiegoTask {
+        -tempTask: TemperaturaReaderTask
+        -humTask: HumedadReaderTask
+        -finca: Plantacion
+        -plantacionService: PlantacionService
+        -{volatile} ejecutando: boolean
+        +ControlRiegoTask(...)
+        +run(): void
+        +detener(): void
+    }
+}
+
+' ===== RELACIONES DE HERENCIA =====
+Cultivo <|.. Arbol
+Cultivo <|.. Hortaliza
+Arbol <|-- Pino
+Arbol <|-- Olivo
+Hortaliza <|-- Lechuga
+Hortaliza <|-- Zanahoria
+
+CultivoService <|-- ArbolService
+ArbolService <|-- PinoService
+ArbolService <|-- OlivoService
+CultivoService <|-- LechugaService
+CultivoService <|-- ZanahoriaService
+
+ForestacionException <|-- SuperficieInsuficienteException
+ForestacionException <|-- AguaAgotadaException
+ForestacionException <|-- PersistenciaException
+
+' ===== RELACIONES DE COMPOSICIÓN/AGREGACIÓN =====
+Plantacion "1" *-- "0..*" Cultivo : contiene >
+Plantacion "1" *-- "0..*" Trabajador : tiene >
+Plantacion "1" --> "1" Tierra : situada_en >
+Tierra "1" o-- "0..1" Plantacion : finca >
+
+RegistroForestal "1" --> "1" Tierra : tierra >
+RegistroForestal "1" --> "1" Plantacion : plantacion >
+
+Trabajador "1" *-- "1" AptoMedico : tiene >
+Trabajador "1" *-- "0..*" Tarea : asignadas >
+
+Olivo --> TipoAceituna : usa >
+
+' ===== RELACIONES DE DEPENDENCIA (SERVICIOS) =====
+PlantacionService ..> CultivoServiceRegistry : usa >
+PlantacionService ..> Plantacion : opera sobre >
+PlantacionService ..> SuperficieInsuficienteException : lanza >
+PlantacionService ..> AguaAgotadaException : lanza >
+
+CultivoServiceRegistry o-- PinoService
+CultivoServiceRegistry o-- OlivoService
+CultivoServiceRegistry o-- LechugaService
+CultivoServiceRegistry o-- ZanahoriaService
+
+FincasService ..> PlantacionService : usa >
+FincasService ..> CultivoServiceRegistry : usa >
+FincasService "1" o-- "0..*" RegistroForestal : gestiona >
+
+RegistroForestalService ..> CultivoServiceRegistry : usa >
+RegistroForestalService ..> RegistroForestal : opera sobre >
+RegistroForestalService ..> PersistenciaException : lanza >
+
+TrabajadorService ..> Trabajador : opera sobre >
+TrabajadorService ..> AptoMedico : gestiona >
+TrabajadorService ..> Herramienta : usa >
+
+TierraService ..> Tierra : crea >
+TierraService ..> Plantacion : crea >
+
+ControlRiegoTask ..> TemperaturaReaderTask : lee >
+ControlRiegoTask ..> HumedadReaderTask : lee >
+ControlRiegoTask ..> PlantacionService : usa >
+ControlRiegoTask ..> Plantacion : monitorea >
+
+PinoService ..> Pino : opera sobre >
+OlivoService ..> Olivo : opera sobre >
+LechugaService ..> Lechuga : opera sobre >
+ZanahoriaService ..> Zanahoria : opera sobre >
+
+' ===== INTERFACES =====
+interface Runnable <<interface>>
+Runnable <|.. TemperaturaReaderTask
+Runnable <|.. HumedadReaderTask
+Runnable <|.. ControlRiegoTask
+
+interface Serializable <<interface>>
+Serializable <|.. Cultivo
+Serializable <|.. Tierra
+Serializable <|.. Plantacion
+Serializable <|.. RegistroForestal
+Serializable <|.. Trabajador
+Serializable <|.. AptoMedico
+Serializable <|.. Tarea
+
+note top of CultivoServiceRegistry
+  <b>Registry Pattern</b>
+  Elimina instanceof cascades
+  usando Map<Class, Function>
+end note
+
+note right of PlantacionService
+  <b>Dependency Injection</b>
+  Recibe CultivoServiceRegistry
+  en el constructor
+end note
+
+note top of Box
+  <b>Generic Container</b>
+  Tipo-seguro con bounded
+  type parameter <T extends Cultivo>
+end note
+
+@enduml
